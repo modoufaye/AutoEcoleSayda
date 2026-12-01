@@ -2,12 +2,14 @@ import { useClasses } from '../classes'
 
 /* Un bouton par classe : un clic coche tous ses élèves (parmi ceux proposés dans cet écran).
    proposes : ids des élèves que l'écran peut cocher (ex. admis au code pour une conduite) ;
+   formation : '' (toutes), PERMIS ou PERFECTIONNEMENT — seulement les classes de cette formation ;
    onCocher(ids) : ids à ajouter aux cochés. Rien ne s'affiche s'il n'y a aucune classe. */
-export default function BoutonsClasses({ proposes, onCocher, petit = false }) {
+export default function BoutonsClasses({ proposes, onCocher, petit = false, formation = '' }) {
   const toutes = useClasses()
   const ok = proposes ? new Set(proposes.map(Number)) : null
   // Classe de perfectionnement sans élève proposé ici (code, séries, examens) : pas de bouton inutile
   const classes = toutes.filter(c => c.nombre > 0
+    && (!formation || (c.typeFormation || 'PERMIS') === formation)
     && (c.typeFormation !== 'PERFECTIONNEMENT' || !ok || c.eleveIds.some(id => ok.has(id))))
   if (!classes.length) return null
   return (

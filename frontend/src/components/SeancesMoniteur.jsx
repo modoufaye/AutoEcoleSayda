@@ -578,8 +578,12 @@ export default function SeancesMoniteur({ isAdmin = false, lectureSeule = false,
       setForm(f => ({ ...f, eleveIds: f.eleveIds.filter(id => dejaDansSeance.includes(id) || eleves.some(e => e.id === id && peutConduite(e))) }))
     }
   }
-  const nbNouveaux = elevesAssignables.filter(e => inscritCetteSemaine(e.dateInscription)).length
   const deLaFormation = (e, f) => !f || (f === 'PERFECTIONNEMENT') === !!e.perfectionnement
+  // Formation choisie : les raccourcis (classes, nouveaux) ne portent que sur elle
+  const elevesFormation = elevesAssignables.filter(e => deLaFormation(e, formationVue))
+  const nbNouveaux = elevesFormation.filter(e => inscritCetteSemaine(e.dateInscription)).length
+  // Cochés de l'autre formation : masqués par le filtre mais toujours dans la séance
+  const cochesMasques = formationVue ? elevesAssignables.filter(e => !deLaFormation(e, formationVue) && form.eleveIds.includes(e.id)).length : 0
   const nbPerf = elevesAssignables.filter(e => e.perfectionnement).length
   const elevesVisibles = elevesAssignables.filter(e => correspond([e.nom, e.telephone], rechercheEleve)
     && (!nouveauxSeuls || inscritCetteSemaine(e.dateInscription)) && deLaFormation(e, formationVue))
@@ -713,10 +717,15 @@ export default function SeancesMoniteur({ isAdmin = false, lectureSeule = false,
                 )}
                 {/* Classes : un clic coche tous les élèves proposés de la classe */}
                 {!lectureSeule && (
-                  <BoutonsClasses proposes={elevesAssignables.map(e => e.id)}
+                  <BoutonsClasses proposes={elevesFormation.map(e => e.id)} formation={formationVue}
                     onCocher={ids => { regrouper(); setForm(f => ({ ...f, eleveIds: [...new Set([...f.eleveIds, ...ids])] })) }} />
                 )}
                 {/* Séance pour un seul groupe : ne garder cochés que ses élèves */}
+                {cochesMasques > 0 && !lectureSeule && (
+                  <div className="text-xs font-semibold px-3 py-2 rounded-lg" style={{ background: '#fef3c7', color: '#b45309' }}>
+                    <i className="bi bi-exclamation-triangle-fill me-1" />{cochesMasques} élève{cochesMasques > 1 ? 's' : ''} {formationVue === 'PERFECTIONNEMENT' ? 'du permis' : 'en perfectionnement'} {cochesMasques > 1 ? 'restent cochés' : 'reste coché'} dans cette séance
+                  </div>
+                )}
                 {formationVue && !lectureSeule && (
                   <button type="button" className="filtre filtre-bouton" style={{ minHeight: 34, fontSize: '.8rem' }}
                     onClick={() => { regrouper(); setForm(f => ({ ...f, eleveIds: [
@@ -735,7 +744,7 @@ export default function SeancesMoniteur({ isAdmin = false, lectureSeule = false,
                 {/* Nouvelle séance (tout le monde est coché par défaut) : séance réservée aux nouveaux */}
                 {nouveauxSeuls && !editId && !lectureSeule && (
                   <button type="button" className="filtre filtre-bouton" style={{ minHeight: 34, fontSize: '.8rem' }}
-                    onClick={() => { regrouper(); setForm(f => ({ ...f, eleveIds: elevesAssignables.filter(e => inscritCetteSemaine(e.dateInscription)).map(e => e.id) })) }}>
+                    onClick={() => { regrouper(); setForm(f => ({ ...f, eleveIds: elevesFormation.filter(e => inscritCetteSemaine(e.dateInscription)).map(e => e.id) })) }}>
                     <i className="bi bi-funnel-fill" />Ne cocher que les nouveaux
                   </button>
                 )}
