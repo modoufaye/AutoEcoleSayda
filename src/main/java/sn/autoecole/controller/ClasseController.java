@@ -22,8 +22,8 @@ import java.util.stream.Collectors;
 /**
  * Classes d'élèves (voir {@link Classe}). Administration et secrétariat : toutes les classes et tous
  * les élèves. Moniteur : il voit les classes avec ses seuls élèves, crée les siennes et ne les
- * remplit qu'avec ses élèves ; celles des autres restent en lecture. Seuls les élèves du permis y entrent :
- * le perfectionnement (conduite seule) n'a pas de classe.
+ * remplit qu'avec ses élèves ; celles des autres restent en lecture. Une classe regroupe soit des élèves
+ * du permis, soit des élèves en perfectionnement, jamais les deux (type fixé à la création).
  */
 @RestController
 @RequestMapping("/api/classes")
@@ -41,19 +41,21 @@ public class ClasseController {
     public List<Map<String, Object>> lister(Authentication auth) {
         User u = (User) auth.getPrincipal();
         Set<Long> miens = miens(u);
-        Map<Long, List<Long>> membres = eleveRepository.findAll().stream()
-                .filter(e -> e.getClasseId() != null && !e.isArchive() && permis(e) && (miens == null || miens.contains(e.getId())))
-                .collect(Collectors.groupingBy(Eleve::getClasseId, Collectors.mapping(Eleve::getId, Collectors.toList())));
-        return repo.findAllByOrderByCreeLeDesc().stream().map(c -> vue(c, membres.getOrDefault(c.getId(), List.of()), u)).toList();
+        Map<Long, List<Eleve>> membres = eleveRepository.findAll().stream()
+                .filter(e -> e.getClasseId() != null && !e.isArchive() && (miens == null || miens.contains(e.getId())))
+                .collect(Collectors.groupingBy(Eleve::getClasseId));
+        return repo.findAllByOrderByCreeLeDesc().stream().map(c -> vue(c, membres.getOrDefault(c.getId(), List.of()).stream()
+                .filter(e -> memeFormation(c, e)).map(Eleve::getId).toList(), u)).toList();
     }
 
-    /** Corps : { nom, eleveIds } ; les élèves cochés quittent leur ancienne classe. */
+    /** Corps : { nom, typeFormation (PERMIS par défaut), eleveIds } ; les élèves cochés quittent leur ancienne classe. */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @Transactional
     public Map<String, Object> creer(@RequestBody Map<String, Object> body, Authentication auth) {
         User u = (User) auth.getPrincipal();
-        Classe c = repo.save(Classe.builder().nom(nom(body.get("nom"))).auteurId(u.getId()).auteurNom(u.getNom()).auteurRole(u.getRole()).build());
+        Classe c = repo.save(Classe.builder().nom(nom(body.get("nom"))).auteurId(u.getId()).auteurNom(u.getNom()).auteurRole(u.getRole())
+                .typeFormation("PERFECTIONNEMENT".equals(body.get("typeFormation")) ? TypeFormation.PERFECTIONNEMENT : TypeFormation.PERMIS).build());
         return vue(c, remplir(c, ids(body.get("eleveIds")), u), u);
     }
 
@@ -99,11 +101,13 @@ public class ClasseController {
         Set<Long> miens = miens(u);
         if (miens != null && !miens.containsAll(voulus)) throw new BusinessException("Vous ne mettez dans une classe que vos élèves");
         List<Eleve> tous = eleveRepository.findAll();
-        if (tous.stream().anyMatch(e -> voulus.contains(e.getId()) && !permis(e)))
-            throw new BusinessException("Les classes ne regroupent que des élèves du permis (pas de perfectionnement)");
+        if (tous.stream().anyMatch(e -> voulus.contains(e.getId()) && !memeFormation(c, e)))
+            throw new BusinessException(perfectionnement(c)
+                    ? "Cette classe ne regroupe que des élèves en perfectionnement"
+                    : "Cette classe ne regroupe que des élèves du permis (pas de perfectionnement)");
         for (Eleve e : tous) {
             if (miens != null && !miens.contains(e.getId())) continue;
-            boolean dedans = c.getId().equals(e.getClasseId()), voulu = voulus.contains(e.getId()) && permis(e);
+            boolean dedans = c.getId().equals(e.getClasseId()), voulu = voulus.contains(e.getId());
             if (voulu && !dedans) { e.setClasseId(c.getId()); eleveRepository.save(e); }
             if (!voulu && dedans) { e.setClasseId(null); eleveRepository.save(e); }
         }
@@ -112,22 +116,27 @@ public class ClasseController {
 
     private List<Long> membres(Classe c, Set<Long> miens) {
         return eleveRepository.findAll().stream()
-                .filter(e -> c.getId().equals(e.getClasseId()) && !e.isArchive() && permis(e) && (miens == null || miens.contains(e.getId())))
+                .filter(e -> c.getId().equals(e.getClasseId()) && !e.isArchive() && memeFormation(c, e) && (miens == null || miens.contains(e.getId())))
                 .map(Eleve::getId).toList();
     }
 
     private Map<String, Object> vue(Classe c, List<Long> membres, User u) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", c.getId()); m.put("nom", c.getNom()); m.put("creeLe", c.getCreeLe());
+        m.put("typeFormation", perfectionnement(c) ? "PERFECTIONNEMENT" : "PERMIS");
         m.put("auteur", c.getAuteurNom() == null ? "" : c.getAuteurNom());
         m.put("eleveIds", membres); m.put("nombre", membres.size());
         m.put("modifiable", GESTION.contains(u.getRole()) || Objects.equals(c.getAuteurId(), u.getId()));
         return m;
     }
 
-    /** Élève du permis (le perfectionnement n'entre dans aucune classe). */
-    static boolean permis(Eleve e) {
-        return e.getTypeFormation() != TypeFormation.PERFECTIONNEMENT;
+    private static boolean perfectionnement(Classe c) {
+        return c.getTypeFormation() == TypeFormation.PERFECTIONNEMENT;
+    }
+
+    /** Un ancien rattachement d'une autre formation (d'avant les deux types de classes) ne compte pas. */
+    static boolean memeFormation(Classe c, Eleve e) {
+        return perfectionnement(c) == e.estPerfectionnement();
     }
 
     private static String nom(Object o) {

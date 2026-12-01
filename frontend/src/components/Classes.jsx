@@ -18,22 +18,37 @@ const carte = { boxShadow: '0 2px 12px rgba(15,34,64,.07)', border: '1px solid #
    classe ; le mettre dans une autre l'y déplace. Le bureau gère toutes les classes ; un moniteur crée
    les siennes avec ses élèves. Ensuite, Séances, Travaux Dirigés, Examens et Annonces proposent un
    bouton par classe qui coche tous ses élèves d'un coup. */
-// Seuls les élèves du permis entrent dans une classe (le perfectionnement n'en a pas)
-const elevesDuPermis = moniteur => api('GET', moniteur ? '/moniteur/mes-eleves' : '/eleves')
-  .then(l => (l || []).filter(e => e.typeFormation !== 'PERFECTIONNEMENT')).catch(() => [])
+// Une classe regroupe soit des élèves du permis, soit des élèves en perfectionnement : un onglet chacun
+const ONGLETS = [
+  { cle: 'PERMIS', icone: 'card-heading', label: 'Permis' },
+  { cle: 'PERFECTIONNEMENT', icone: 'speedometer', label: 'Perfectionnement' },
+]
+const formationDe = x => x.typeFormation || 'PERMIS'
+const lireEleves = moniteur => api('GET', moniteur ? '/moniteur/mes-eleves' : '/eleves')
+  .then(l => l || []).catch(() => [])
 
 export default function Classes({ onEleveClick }) {
   const { user } = useAuth()
   const moniteur = user?.role === 'MONITEUR'
-  const classes = useClasses()
-  const [eleves, setEleves] = useState([])
+  const toutes = useClasses()
+  const [tousEleves, setEleves] = useState([])
+  // Onglet gardé au retour d'une fiche élève
+  const [onglet, setOnglet] = useState(() => { try { return sessionStorage.getItem('classes-onglet') === 'PERFECTIONNEMENT' ? 'PERFECTIONNEMENT' : 'PERMIS' } catch { return 'PERMIS' } })
+  const perf = onglet === 'PERFECTIONNEMENT'
+  const classes = toutes.filter(c => formationDe(c) === onglet)
+  const eleves = tousEleves.filter(e => formationDe(e) === onglet)
   const [edition, setEdition] = useState(null)   // { id?, nom, eleveIds: [string] }
   const [periode, setPeriode] = useState({ du: '', au: '' })
   const [envoi, setEnvoi] = useState(false)
   const [ouverte, setOuverte] = useState(null)   // classe dépliée (liste de ses élèves)
 
+  const changerOnglet = cle => {
+    setOnglet(cle); setOuverte(null)
+    try { sessionStorage.setItem('classes-onglet', cle) } catch { /* stockage indisponible */ }
+  }
+
   useEffect(() => {
-    elevesDuPermis(moniteur).then(setEleves)
+    lireEleves(moniteur).then(setEleves)
     rechargerClasses()
   }, [moniteur])
 
@@ -62,9 +77,9 @@ export default function Classes({ onEleveClick }) {
     try {
       const corps = { nom: edition.nom, eleveIds: edition.eleveIds.map(Number) }
       if (edition.id) await api('PUT', `/classes/${edition.id}`, corps)
-      else await api('POST', '/classes', corps)
+      else await api('POST', '/classes', { ...corps, typeFormation: onglet })
       await rechargerClasses()
-      elevesDuPermis(moniteur).then(setEleves)
+      lireEleves(moniteur).then(setEleves)
       toast(edition.id ? 'Classe enregistrée' : 'Classe créée')
       setEdition(null)
     } catch (e) { toast(e.message, 'danger') }
@@ -80,17 +95,31 @@ export default function Classes({ onEleveClick }) {
 
   return (
     <div className="space-y-5" style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
+      <div className="flex gap-1 p-1 rounded-xl bg-slate-200/70 w-full sm:w-fit" role="tablist">
+        {ONGLETS.map(o => (
+          <button key={o.cle} type="button" role="tab" aria-selected={onglet === o.cle} onClick={() => changerOnglet(o.cle)}
+            className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-3 sm:px-4 py-2 rounded-lg text-sm font-bold border-0 cursor-pointer transition-all"
+            style={onglet === o.cle
+              ? { background: '#fff', color: '#1e3a5f', boxShadow: '0 1px 4px rgba(0,0,0,.12)' }
+              : { background: 'transparent', color: '#64748b' }}>
+            <i className={`bi bi-${o.icone}`} style={{ fontSize: '.85rem' }} />{o.label} · {toutes.filter(c => formationDe(c) === o.cle).length}
+          </button>
+        ))}
+      </div>
+
       <div className="bg-white rounded-2xl p-4 flex flex-wrap items-center gap-3" style={carte}>
         <div className="flex-1 min-w-[220px] text-sm text-slate-600">
+          {perf ? <><i className="bi bi-info-circle me-1" />Regroupez les élèves en perfectionnement : ensuite, dans les <b>Séances</b> de conduite
+          et les <b>Annonces</b>, la classe permet de choisir tous ses élèves d'un coup.</> : <>
           <i className="bi bi-info-circle me-1" />Regroupez les élèves arrivés ensemble : ensuite, dans les <b>Séances</b>, les <b>Travaux Dirigés</b>,
-          les <b>Examens</b> et les <b>Annonces</b>, un bouton par classe coche tous ses élèves d'un coup.
+          les <b>Examens</b> et les <b>Annonces</b>, un bouton par classe coche tous ses élèves d'un coup.</>}
         </div>
         <BoutonAjout icone="plus-lg" onClick={() => ouvrir(null)}>Classe</BoutonAjout>
       </div>
 
       <div className="bg-white rounded-2xl overflow-hidden" style={carte}>
-        <EnteteListe icone="collection-fill" titre="Classes" sousTitre="Groupes d'élèves" nombre={classes.length} />
-        {classes.length === 0 ? <ListeVide texte="Aucune classe : créez-en une avec « + Classe »" icone="collection" /> : classes.map(c => (
+        <EnteteListe icone="collection-fill" titre={perf ? 'Classes perfectionnement' : 'Classes permis'} sousTitre="Groupes d'élèves" nombre={classes.length} />
+        {classes.length === 0 ? <ListeVide texte="Aucune classe ici : créez-en une avec « + Classe »" icone="collection" /> : classes.map(c => (
           <div key={c.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
           {/* Un clic sur la classe déplie ses élèves ; Modifier et Supprimer restent à droite */}
           <div className="flex flex-wrap items-center gap-3 px-4 sm:px-5 py-3.5 cursor-pointer" role="button" tabIndex={0} aria-expanded={ouverte === c.id}
@@ -117,7 +146,7 @@ export default function Classes({ onEleveClick }) {
           {/* Élèves de la classe : la même liste que l'onglet Élèves (fiche, modification, archivage…) */}
           {ouverte === c.id && (
             <div className="px-2 sm:px-4 pb-4 pt-1" style={{ background: '#faf5ff' }}>
-              <Eleves key={`${c.id}-${c.nombre}`} classeFixe={c.id} onOuvrirEleve={onEleveClick} />
+              <Eleves key={`${c.id}-${c.nombre}`} classeFixe={c.id} formationFixe={onglet} onOuvrirEleve={(id, o) => onEleveClick(id, o, perf)} />
             </div>
           )}
           </div>

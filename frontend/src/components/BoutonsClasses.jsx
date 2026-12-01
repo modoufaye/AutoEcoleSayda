@@ -4,9 +4,12 @@ import { useClasses } from '../classes'
    proposes : ids des élèves que l'écran peut cocher (ex. admis au code pour une conduite) ;
    onCocher(ids) : ids à ajouter aux cochés. Rien ne s'affiche s'il n'y a aucune classe. */
 export default function BoutonsClasses({ proposes, onCocher, petit = false }) {
-  const classes = useClasses().filter(c => c.nombre > 0)
-  if (!classes.length) return null
+  const toutes = useClasses()
   const ok = proposes ? new Set(proposes.map(Number)) : null
+  // Classe de perfectionnement sans élève proposé ici (code, séries, examens) : pas de bouton inutile
+  const classes = toutes.filter(c => c.nombre > 0
+    && (c.typeFormation !== 'PERFECTIONNEMENT' || !ok || c.eleveIds.some(id => ok.has(id))))
+  if (!classes.length) return null
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 me-1"><i className="bi bi-collection me-1" />Classes</span>

@@ -1067,6 +1067,7 @@ export default function Eleves({ initialEleveId, onOuvrirEleve, onQuitterFiche, 
   const [identifiantsSeuls, setIdentifiantsSeuls] = useState(!!memo.identifiantsSeuls)   // nouveaux élèves sans message de bienvenue
   const classes = useClasses()
   const nomClasse = Object.fromEntries(classes.map(c => [c.id, c.nom]))
+  const formationClasse = Object.fromEntries(classes.map(c => [c.id, c.typeFormation || 'PERMIS']))
   // Élèves admis à l'examen du code : prêts pour les cours de conduite
   const [admisCode, setAdmisCode] = useState(() => new Set())
   // En formation (permis), admis au code, sans moniteur de conduite actif : ne peut pas encore réserver ses séances
@@ -1166,7 +1167,7 @@ export default function Eleves({ initialEleveId, onOuvrirEleve, onQuitterFiche, 
     if (codeAdmisSeul) r = r.filter(e => admisCode.has(e.id))
     if (sansMoniteurConduite) r = r.filter(attendMoniteurConduite)
     if (prepFiltre) r = r.filter(e => prepCode[e.id]?.indicateur === prepFiltre)
-    if (classeFiltre) r = r.filter(e => String(e.classeId) === String(classeFiltre) && e.typeFormation !== 'PERFECTIONNEMENT')
+    if (classeFiltre) r = r.filter(e => String(e.classeId) === String(classeFiltre))
     if (messagesSeuls) r = r.filter(e => messagesNonLus[e.id] > 0)
     if (identifiantsSeuls) r = r.filter(identifiantsAEnvoyer)
     if (enLigneSeul && presence) r = r.filter(e => presence.eleves.has(e.id))
@@ -2241,7 +2242,7 @@ export default function Eleves({ initialEleveId, onOuvrirEleve, onQuitterFiche, 
                     </button>
                     <div className="text-xs text-slate-500 flex flex-wrap items-center gap-x-2">
                       <span><i className="bi bi-telephone me-1" />{e.telephone ? afficherTelephone(e.telephone) : 'Pas de numéro'}</span>
-                      {!classeFixe && e.classeId && e.typeFormation !== 'PERFECTIONNEMENT' && nomClasse[e.classeId] && <span style={{ color: '#6d28d9' }}><i className="bi bi-collection me-1" />{nomClasse[e.classeId]}</span>}
+                      {!classeFixe && e.classeId && formationClasse[e.classeId] === (e.typeFormation || 'PERMIS') && nomClasse[e.classeId] && <span style={{ color: '#6d28d9' }}><i className="bi bi-collection me-1" />{nomClasse[e.classeId]}</span>}
                       {presence && <BadgePresence enLigne={presence.eleves.has(e.id)} />}
                     </div>
                   </div>

@@ -3,6 +3,7 @@ package sn.autoecole.entity;
 import jakarta.persistence.*;
 import lombok.*;
 import sn.autoecole.enums.RoleUser;
+import sn.autoecole.enums.TypeFormation;
 
 import java.time.LocalDateTime;
 
@@ -29,6 +30,11 @@ public class Classe {
     @Enumerated(EnumType.STRING)
     @Column(length = 20)
     private RoleUser auteurRole;
+
+    /** Formation de ses élèves, fixée à la création ; null (classes antérieures) vaut PERMIS. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "type_formation", length = 20)
+    private TypeFormation typeFormation;
 
     @Builder.Default
     private LocalDateTime creeLe = LocalDateTime.now();

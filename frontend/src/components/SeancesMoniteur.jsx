@@ -304,7 +304,7 @@ function AjoutPlusieursSeances({ etat, setEtat, eleves, seances, isAdmin, onFait
               <i className="bi bi-x-lg me-1" />Tout décocher
             </button>
           )}
-          <BoutonsClasses proposes={eleves.map(e => e.id)}
+          <BoutonsClasses proposes={eleves.filter(e => !e.perfectionnement).map(e => e.id)}
             onCocher={ids => setEtat(x => ({ ...x, eleveIds: [...new Set([...x.eleveIds, ...ids.map(String)])] }))} />
         </div>
         <ChoixPuces items={items} valeur={etat.eleveIds} onChoisir={ids => setEtat(x => ({ ...x, eleveIds: ids }))}

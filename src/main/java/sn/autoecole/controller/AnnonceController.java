@@ -73,7 +73,7 @@ public class AnnonceController {
     }
 
     /** L'annonce est adressée à ce lecteur (indépendamment de ce que l'administration peut consulter). */
-    private static boolean destinataire(Annonce a, Lecteur l) {
+    private boolean destinataire(Annonce a, Lecteur l) {
         RoleUser r = l.user().getRole();
         return switch (a.getCible()) {
             case TOUS -> true;
@@ -82,11 +82,12 @@ public class AnnonceController {
             case MONITEUR -> (l.eleve() != null && l.eleve().getMoniteur() != null && String.valueOf(l.eleve().getMoniteur().getId()).equals(a.getValeur()))
                     || (l.moniteur() != null && String.valueOf(l.moniteur().getId()).equals(a.getValeur()));
             case PERSONNEL -> r != RoleUser.ELEVE;
-            case CLASSE -> l.eleve() != null && ClasseController.permis(l.eleve()) && l.eleve().getClasseId() != null && String.valueOf(l.eleve().getClasseId()).equals(a.getValeur());
+            case CLASSE -> l.eleve() != null && l.eleve().getClasseId() != null && String.valueOf(l.eleve().getClasseId()).equals(a.getValeur())
+                    && classeRepository.findById(l.eleve().getClasseId()).filter(c -> ClasseController.memeFormation(c, l.eleve())).isPresent();
         };
     }
 
-    private static boolean visible(Annonce a, Lecteur l) {
+    private boolean visible(Annonce a, Lecteur l) {
         return destinataire(a, l) || GESTION.contains(l.user().getRole()) || Objects.equals(a.getAuteurId(), l.user().getId());
     }
 

@@ -255,9 +255,10 @@ public class EleveService {
     private void appliquerFormation(Eleve eleve, EleveRequest request) {
         TypeFormation type = request.getTypeFormation() != null ? request.getTypeFormation()
                 : eleve.getTypeFormation() != null ? eleve.getTypeFormation() : TypeFormation.PERMIS;
+        // Changement de formation : sa classe (permis ou perfectionnement) ne lui correspond plus
+        if (eleve.estPerfectionnement() != (type == TypeFormation.PERFECTIONNEMENT)) eleve.setClasseId(null);
         eleve.setTypeFormation(type);
         if (type == TypeFormation.PERFECTIONNEMENT) {
-            eleve.setClasseId(null);   // les classes ne regroupent que des élèves du permis
             if (request.getBoiteVitesse() == null)
                 throw new BusinessException("Choisissez la boîte de vitesses (manuelle ou automatique)");
             eleve.setBoiteVitesse(request.getBoiteVitesse());

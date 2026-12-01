@@ -119,7 +119,7 @@ function Formulaire({ moniteur, onFini, onAnnuler }) {
             <label className={etiquette}>Classe *</label>
             <select className="form-select" value={f.valeur} onChange={e => set('valeur', e.target.value)}>
               <option value="">Choisir…</option>
-              {classes.map(c => <option key={c.id} value={c.id}>{c.nom} · {c.nombre} élève{c.nombre > 1 ? 's' : ''}</option>)}
+              {classes.map(c => <option key={c.id} value={c.id}>{c.nom}{c.typeFormation === 'PERFECTIONNEMENT' ? ' (perfectionnement)' : ''} · {c.nombre} élève{c.nombre > 1 ? 's' : ''}</option>)}
             </select>
           </div>
         )}

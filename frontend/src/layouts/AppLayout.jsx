@@ -259,10 +259,10 @@ export default function AppLayout() {
   /* Chaque navigation empile une entrée d'historique : le bouton Retour
      du navigateur — et celui d'Android en PWA — fonctionne nativement. */
   // onglet : onglet de la fiche à ouvrir (ex. « paiements » juste après une inscription).
-  const handleEleveClick = (eleveId, onglet) => {
+  const handleEleveClick = (eleveId, onglet, perf = false) => {
     setDrawerOpen(false)
-    // Depuis l'onglet Perfectionnement, la fiche s'ouvre dans ce même onglet
-    navigate(`${base}/${section === 'perfectionnement' ? 'perfectionnement' : 'eleves'}/${eleveId}`, onglet ? { state: { onglet } } : undefined)
+    // Depuis l'onglet Perfectionnement (ou une classe de perfectionnement), la fiche s'ouvre dans ce même onglet
+    navigate(`${base}/${perf || section === 'perfectionnement' ? 'perfectionnement' : 'eleves'}/${eleveId}`, onglet ? { state: { onglet } } : undefined)
   }
   const ouvrirDetail = (id, options) => { setDrawerOpen(false); navigate(`${base}/${section}/${encodeURIComponent(id)}`, options) }
   /* Un profil élève ou moniteur ouvert depuis la liste ne change pas l'URL : recliquer sur

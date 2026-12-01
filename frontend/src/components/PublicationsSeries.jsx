@@ -122,7 +122,7 @@ export function FenetrePublication({ genre, edition, prerempli, publications = [
           <button type="button" onClick={() => setEleveIds([])} className="px-3 py-1.5 text-xs font-bold border-0 cursor-pointer" style={{ borderRadius: 999, background: '#eef2f7', color: '#64748b' }}>Tout décocher</button>
         </div>
         <div className="mb-2">
-          <BoutonsClasses proposes={items.map(e => e.id)} onCocher={ids => setEleveIds(x => [...new Set([...x, ...ids.map(String)])])} />
+          <BoutonsClasses proposes={eleves.filter(e => !e.perfectionnement).map(e => e.id)} onCocher={ids => setEleveIds(x => [...new Set([...x, ...ids.map(String)])])} />
         </div>
         <ChoixPuces items={items} valeur={eleveIds} onChoisir={setEleveIds} multiple cochesEnTete placeholder="Nom ou téléphone…" hauteur={260} />
       </Etape>
@@ -294,7 +294,7 @@ export function AjoutPlusieursSeries({ publications = [], onClose, onFini }) {
       <Etape n={1} icon="person" titre="Élève(s)">
         {/* Un clic sur une classe coche tous ses élèves */}
         <div className="mb-2">
-          <BoutonsClasses proposes={items.map(e => e.id)} onCocher={ids => setEleveIds(x => [...new Set([...x, ...ids.map(String)])])} />
+          <BoutonsClasses proposes={eleves.filter(e => !e.perfectionnement).map(e => e.id)} onCocher={ids => setEleveIds(x => [...new Set([...x, ...ids.map(String)])])} />
         </div>
         <ChoixPuces items={items} valeur={eleveIds} onChoisir={setEleveIds} multiple cochesEnTete placeholder="Nom ou téléphone…" hauteur={220} />
       </Etape>
