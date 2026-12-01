@@ -36,6 +36,9 @@ public class Classe {
     @Column(name = "type_formation", length = 20)
     private TypeFormation typeFormation;
 
+    /** Rang choisi dans la liste (flèches monter / descendre) ; null (jamais déplacée) : avant les autres, la plus récente en tête. */
+    private Integer ordre;
+
     @Builder.Default
     private LocalDateTime creeLe = LocalDateTime.now();
 }

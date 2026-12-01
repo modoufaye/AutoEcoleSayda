@@ -40,6 +40,7 @@ export default function Classes({ onEleveClick }) {
   const [edition, setEdition] = useState(null)   // { id?, nom, eleveIds: [string] }
   const [periode, setPeriode] = useState({ du: '', au: '' })
   const [envoi, setEnvoi] = useState(false)
+  const [deplacement, setDeplacement] = useState(false)
   const [ouverte, setOuverte] = useState(null)   // classe dépliée (liste de ses élèves)
 
   const changerOnglet = cle => {
@@ -93,6 +94,15 @@ export default function Classes({ onEleveClick }) {
     catch (e) { toast(e.message, 'danger') }
   }
 
+  // Monter / descendre d'un rang : l'ordre vaut pour tous les écrans et tous les utilisateurs
+  const deplacer = async (c, sens) => {
+    if (deplacement) return
+    setDeplacement(true)
+    try { await api('PUT', `/classes/${c.id}/deplacer`, { sens }); await rechargerClasses() }
+    catch (e) { toast(e.message, 'danger') }
+    finally { setDeplacement(false) }
+  }
+
   return (
     <div className="space-y-5" style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
       <div className="flex gap-1 p-1 rounded-xl bg-slate-200/70 w-full sm:w-fit" role="tablist">
@@ -119,7 +129,7 @@ export default function Classes({ onEleveClick }) {
 
       <div className="bg-white rounded-2xl overflow-hidden" style={carte}>
         <EnteteListe icone="collection-fill" titre={perf ? 'Classes perfectionnement' : 'Classes permis'} sousTitre="Groupes d'élèves" nombre={classes.length} />
-        {classes.length === 0 ? <ListeVide texte="Aucune classe ici : créez-en une avec « + Classe »" icone="collection" /> : classes.map(c => (
+        {classes.length === 0 ? <ListeVide texte="Aucune classe ici : créez-en une avec « + Classe »" icone="collection" /> : classes.map((c, i) => (
           <div key={c.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
           {/* Un clic sur la classe déplie ses élèves ; Modifier et Supprimer restent à droite */}
           <div className="flex flex-wrap items-center gap-3 px-4 sm:px-5 py-3.5 cursor-pointer" role="button" tabIndex={0} aria-expanded={ouverte === c.id}
@@ -129,12 +139,25 @@ export default function Classes({ onEleveClick }) {
             <span className="w-10 h-10 flex items-center justify-center flex-shrink-0" style={{ borderRadius: '.8rem', background: '#f5f3ff', color: '#6d28d9' }}>
               <i className="bi bi-collection-fill" />
             </span>
-            <div className="flex-1 min-w-0">
+            {/* Téléphone : le nom garde sa ligne, les boutons passent dessous */}
+            <div className="flex-1 min-w-[70%] sm:min-w-0">
               <div className="font-extrabold text-[#1e3a5f] truncate">{c.nom}</div>
               <div className="text-xs text-slate-500">
                 {c.nombre} élève{c.nombre > 1 ? 's' : ''}{moniteur && ' (les vôtres)'}{c.auteur && ` · créée par ${c.auteur}`}{c.creeLe && ` · le ${fmtDate(c.creeLe.slice(0, 10))}`}
               </div>
             </div>
+            {!moniteur && classes.length > 1 && (
+              <div className="flex gap-1 ms-auto" onClick={ev => ev.stopPropagation()} onKeyDown={ev => ev.stopPropagation()}>
+                {[['HAUT', 'up', 'Monter', i === 0], ['BAS', 'down', 'Descendre', i === classes.length - 1]].map(([sens, icone, libelle, bout]) => (
+                  <button key={sens} type="button" title={libelle} aria-label={`${libelle} la classe « ${c.nom} »`}
+                    disabled={bout} aria-disabled={bout || deplacement} onClick={() => deplacer(c, sens)}
+                    className="w-8 h-8 flex items-center justify-center border-0"
+                    style={{ borderRadius: '999px', background: '#f1f5f9', color: '#475569', cursor: bout ? 'default' : 'pointer', opacity: bout ? .35 : 1 }}>
+                    <i className={`bi bi-arrow-${icone}`} style={{ fontSize: '.85rem' }} />
+                  </button>
+                ))}
+              </div>
+            )}
             {c.modifiable ? (
               <div className="flex gap-2" onClick={ev => ev.stopPropagation()}>
                 <BoutonRond title="Modifier" icon="pencil-fill" couleur="#1d4ed8" fond="#eff6ff" onClick={() => ouvrir(c)} />

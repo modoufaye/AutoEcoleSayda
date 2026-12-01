@@ -44,7 +44,7 @@ public class ClasseController {
         Map<Long, List<Eleve>> membres = eleveRepository.findAll().stream()
                 .filter(e -> e.getClasseId() != null && !e.isArchive() && (miens == null || miens.contains(e.getId())))
                 .collect(Collectors.groupingBy(Eleve::getClasseId));
-        return repo.findAllByOrderByCreeLeDesc().stream().map(c -> vue(c, membres.getOrDefault(c.getId(), List.of()).stream()
+        return classees().stream().map(c -> vue(c, membres.getOrDefault(c.getId(), List.of()).stream()
                 .filter(e -> memeFormation(c, e)).map(Eleve::getId).toList(), u)).toList();
     }
 
@@ -70,6 +70,24 @@ public class ClasseController {
         return vue(c, membres, u);
     }
 
+    /** Corps : { sens: HAUT ou BAS }. Échange avec la voisine de la même formation ; l'ordre vaut pour tous, seul le bureau le change. */
+    @PutMapping("/{id}/deplacer")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Transactional
+    public void deplacer(@PathVariable Long id, @RequestBody Map<String, Object> body, Authentication auth) {
+        if (!GESTION.contains(((User) auth.getPrincipal()).getRole()))
+            throw new BusinessException("Seul le bureau peut changer l'ordre des classes");
+        Object sens = body.get("sens");
+        if (!"HAUT".equals(sens) && !"BAS".equals(sens)) throw new BusinessException("Sens de déplacement inconnu");
+        Classe c = repo.findById(id).orElseThrow(() -> new ResourceNotFoundException("Classe introuvable"));
+        List<Classe> liste = new ArrayList<>(classees().stream().filter(x -> perfectionnement(x) == perfectionnement(c)).toList());
+        int de = liste.indexOf(c), vers = de + ("HAUT".equals(sens) ? -1 : 1);
+        if (vers < 0 || vers >= liste.size()) return;
+        Collections.swap(liste, de, vers);
+        for (int i = 0; i < liste.size(); i++) liste.get(i).setOrdre(i + 1);
+        repo.saveAll(liste);
+    }
+
     /** La classe disparaît ; ses élèves restent, sans classe. */
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -81,6 +99,12 @@ public class ClasseController {
     }
 
     // ── Règles ───────────────────────────────────────────────────────────────
+
+    /** Ordre d'affichage : permis puis perfectionnement ; dans chacun, les nouvelles (jamais déplacées) en tête, de la plus récente à la plus ancienne, puis le rang choisi. */
+    private List<Classe> classees() {
+        return repo.findAllByOrderByCreeLeDesc().stream()
+                .sorted(Comparator.comparing(ClasseController::perfectionnement).thenComparing(Classe::getOrdre, Comparator.nullsFirst(Comparator.naturalOrder()))).toList();
+    }
 
     /** null : tous les élèves (gestion) ; sinon les élèves du moniteur connecté. */
     private Set<Long> miens(User u) {
